@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="icon_rail_width">56dp</dimen>
+    <dimen name="icon_rail_item_size">34dp</dimen>
+    <dimen name="icon_rail_item_padding">6dp</dimen>
+    <dimen name="icon_rail_top">92dp</dimen>
+    <!-- extra room for the video rows while the strip is visible -->
+    <dimen name="icon_rail_content_shift">16dp</dimen>
+    <!-- space above the first sidebar item that may still draw -->
+    <dimen name="headers_top_headroom">16dp</dimen>
+    <!-- moves the sidebar list down from Leanback's default start -->
+    <dimen name="headers_top_shift">8dp</dimen>
+    <!-- left edge shared by the sidebar items and the title bar buttons -->
+    <dimen name="sidebar_padding_start">24dp</dimen>
+</resources>

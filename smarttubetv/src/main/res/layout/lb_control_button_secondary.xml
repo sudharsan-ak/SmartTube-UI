@@ -25,10 +25,10 @@
         android:layout_width="wrap_content"
         android:layout_height="@dimen/lb_control_button_secondary_height"
         android:gravity="center"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
         android:singleLine="true"
-        android:textSize="12sp"
+        android:textSize="11sp"
         android:textColor="#FFFFFFFF"
         android:visibility="gone" />
 
