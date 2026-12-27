@@ -1,0 +1,123 @@
+name: Revamped release
+
+# Follows upstream stable releases (tags such as 33.10s): merges into ui-revamp, builds, signs and publishes.
+# Run it by hand with "publish_current" to release ui-revamp as it is.
+on:
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+    inputs:
+      publish_current:
+        description: 'Release the current ui-revamp even without a new upstream stable'
+        type: boolean
+        default: false
+
+concurrency: revamp-release
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      PUBLISH_CURRENT: ${{ inputs.publish_current || false }}
+      SIGNER_SHA256: 90e8150eb480211b56a5292c50002e985da7afa9b5b1c4a77bf67ecf320f6a38
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          ref: ui-revamp
+          fetch-depth: 0
+
+      - name: Look for a newer upstream stable release
+        id: check
+        run: |
+          current=$(grep -m1 'versionName "' smarttubetv/build.gradle | cut -d'"' -f2)
+          tag=$(git ls-remote --tags --refs https://github.com/yuliskov/SmartTube.git | sed 's#.*refs/tags/##' | grep -E '^[0-9]+\.[0-9]+s$' | sort -V | tail -1)
+          [ -n "$tag" ] || { echo "No upstream stable tag found"; exit 1; }
+          new=${tag%s}
+          merge=false
+          if [ "$new" != "$current" ] && [ "$(printf '%s\n%s\n' "$current" "$new" | sort -V | tail -1)" = "$new" ]; then merge=true; fi
+          go=false
+          if [ $merge = true ] || [ "$PUBLISH_CURRENT" = true ]; then go=true; fi
+          echo "Ours: $current, upstream stable: $new, merge: $merge, release: $go"
+          { echo "tag=$tag"; echo "merge=$merge"; echo "go=$go"; } >> "$GITHUB_OUTPUT"
+
+      - name: Merge upstream stable
+        if: steps.check.outputs.merge == 'true'
+        env:
+          TAG: ${{ steps.check.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --no-tags https://github.com/yuliskov/SmartTube.git "refs/tags/$TAG"
+          git merge --no-ff --no-commit FETCH_HEAD
+          # Keep our workflows; upstream's workflow changes are not taken.
+          git rm -rqf .github/workflows
+          git checkout HEAD -- .github/workflows
+          git commit -m "Merge upstream stable $TAG"
+
+      - name: Set the release number
+        if: steps.check.outputs.go == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          n=$(sed -n 's/^release=\([0-9]*\).*/\1/p' smarttubetv/revamp.properties)
+          # Skip numbers already released.
+          while gh release view "v1.$n" >/dev/null 2>&1; do n=$((n+1)); done
+          echo "release=$n" > smarttubetv/revamp.properties
+          git diff --quiet || git commit -am "build: release v1.$n"
+          upstream_name=$(grep -m1 'versionName "' smarttubetv/build.gradle | cut -d'"' -f2)
+          upstream_code=$(grep -m1 -E 'versionCode [0-9]+' smarttubetv/build.gradle | grep -oE '[0-9]+')
+          { echo "TAG_NAME=v1.$n"; echo "UPSTREAM_NAME=$upstream_name"; echo "VERSION_NAME=1.$n ($upstream_name)"; echo "VERSION_CODE=$((upstream_code*100+n))"; } >> "$GITHUB_ENV"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
+        if: steps.check.outputs.go == 'true'
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Build and sign
+        if: steps.check.outputs.go == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.REVAMP_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.REVAMP_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.REVAMP_KEY_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE_BASE64" ] || { echo "Signing secrets are not set"; exit 1; }
+          git submodule update --init --recursive
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/revamp.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/revamp.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=revamped"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keystore.properties
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;30.0.3" "ndk;21.0.6113669" >/dev/null
+          bash ./gradlew lintStstableRelease assembleStstableRelease --console=plain
+          rm -f keystore.properties "$RUNNER_TEMP/revamp.jks"
+
+      - name: Check signature and publish
+        if: steps.check.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          mkdir out
+          for abi in universal arm64-v8a armeabi-v7a x86; do
+            apk=$(ls smarttubetv/build/outputs/apk/ststable/release/*_"$abi".apk)
+            "$apksigner" verify --print-certs "$apk" | grep -q "SHA-256 digest: $SIGNER_SHA256" || { echo "Wrong signing key: $apk"; exit 1; }
+            cp "$apk" "out/SmartTube_UI_stable_${TAG_NAME}_$abi.apk"
+          done
+          (cd out && sha256sum *.apk > SHA256SUMS.txt)
+          cp LICENSE out/LICENSE.txt
+          node .github/scripts/make-update-json.js "$REPO" "$TAG_NAME" "$VERSION_NAME" "$VERSION_CODE" "Based on SmartTube $UPSTREAM_NAME" out/update.json
+          git push origin HEAD:ui-revamp
+          gh release create "$TAG_NAME" --target "$(git rev-parse HEAD)" --latest \
+            --title "SmartTube Revamped $TAG_NAME (based on SmartTube $UPSTREAM_NAME)" \
+            --notes "Unofficial UI modification of [SmartTube](https://github.com/yuliskov/SmartTube) by yuliskov. Not affiliated with the original author. MIT license, attached. Built automatically and not tested on a TV before publishing." \
+            out/*

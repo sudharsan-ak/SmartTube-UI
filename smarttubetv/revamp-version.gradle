@@ -1,0 +1,21 @@
+// UI Revamped versioning, derived from the upstream numbers in build.gradle.
+// versionCode = upstream code * 100 + our release number, so it rises with either one.
+def revamp = new Properties()
+file('revamp.properties').withInputStream { revamp.load(it) }
+def release = revamp.getProperty('release').toInteger()
+
+android.defaultConfig {
+    def upstreamName = versionName
+    versionCode versionCode * 100 + release
+    versionName "1.${release} (${upstreamName})"
+}
+
+// File name, e.g. SmartTube_UI_stable_v1.1_universal.apk (runs after upstream's naming and replaces it)
+android.applicationVariants.all { variant ->
+    variant.outputs.all { output ->
+        def flavor = variant.productFlavors[-1].name.substring(2)
+        def type = variant.buildType.name == 'release' ? '' : '_debug'
+        def abi = output.getFilter('ABI') ?: 'universal'
+        output.outputFileName = "SmartTube_UI_${flavor}_v1.${release}${type}_${abi}.apk"
+    }
+}

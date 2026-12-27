@@ -51,7 +51,7 @@ android {
         minSdkVersion project.properties.minSdkVersion
         targetSdkVersion project.properties.targetSdkVersion
         versionCode 2492
-        versionName "1.0 (33.02)" // UI Revamped release (upstream base)
+        versionName "33.02"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField "long", "TIMESTAMP", System.currentTimeMillis() + "L"
 
@@ -248,3 +248,6 @@ dependencies {
 
     implementation 'androidx.work:work-runtime:' + workVersion
 }
+
+// UI Revamped: our own version numbers, kept apart from upstream's lines to avoid merge clashes
+apply from: 'revamp-version.gradle'
