@@ -29,5 +29,9 @@ jobs:
           [ -n "$tag" ] || { echo "No pre-release is waiting"; exit 1; }
           latest=$(gh release view --repo "$REPO" --json tagName --jq .tagName)
           [ "$(printf '%s\n%s\n' "$latest" "$tag" | sort -V | tail -1)" = "$tag" ] || { echo "$tag is older than the latest release $latest"; exit 1; }
-          gh release edit "$tag" --repo "$REPO" --prerelease=false --latest
+          # Drop the "not yet tried" wording from the release notes.
+          body=$(gh release view "$tag" --repo "$REPO" --json body --jq .body)
+          old="Test build, not yet tried on a TV. Install it with About > Check for test build, then run the Approve release workflow."
+          body=${body/"$old"/"Tested on a TV and approved."}
+          gh release edit "$tag" --repo "$REPO" --prerelease=false --latest --notes "$body"
           echo "$tag is now the latest release"
