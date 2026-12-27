@@ -69,7 +69,7 @@ jobs:
           git diff --quiet || git commit -am "build: release v1.$n"
           upstream_name=$(grep -m1 'versionName "' smarttubetv/build.gradle | cut -d'"' -f2)
           upstream_code=$(grep -m1 -E 'versionCode [0-9]+' smarttubetv/build.gradle | grep -oE '[0-9]+')
-          { echo "TAG_NAME=v1.$n"; echo "UPSTREAM_NAME=$upstream_name"; echo "VERSION_NAME=1.$n ($upstream_name)"; echo "VERSION_CODE=$((upstream_code*100+n))"; } >> "$GITHUB_ENV"
+          { echo "TAG_NAME=v1.$n"; echo "UPSTREAM_NAME=$upstream_name"; echo "VERSION_NAME=v1.$n"; echo "VERSION_CODE=$((upstream_code*100+n))"; } >> "$GITHUB_ENV"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

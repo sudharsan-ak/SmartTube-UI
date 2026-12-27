@@ -7,6 +7,7 @@ import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
@@ -20,7 +21,9 @@ import androidx.leanback.widget.ListRowPresenter;
 import androidx.leanback.widget.PageRow;
 import androidx.leanback.widget.Presenter;
 import androidx.leanback.widget.PresenterSelector;
+import androidx.leanback.widget.TitleViewAdapter;
 import androidx.leanback.widget.TitleHelper;
+import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.headers.IconRailView;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.BrowseSection;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.SettingsGroup;
@@ -56,6 +59,8 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
     private boolean mIsFragmentCreated;
     private boolean mFocusOnContent;
     private CrashRestorer mCrashRestorer;
+    private IconRailView mIconRail;
+    private final Runnable mUpdateIconRail = () -> updateIconRail(isShowingHeaders());
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -95,6 +100,8 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
         View root = super.onCreateView(inflater, container, savedInstanceState);
 
         mProgressBarManager.setRootView((ViewGroup) root);
+
+        addIconRail(root);
 
         return root;
     }
@@ -275,6 +282,95 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
     }
 
     @Override
+    public void onStart() {
+        super.onStart();
+
+        alignTitleWithSidebar();
+
+        // Leanback may restore the collapsed state without running a transition
+        refreshIconRail();
+    }
+
+    /** Search and account buttons start on the same line as the sidebar items. */
+    private void alignTitleWithSidebar() {
+        View title = getTitleView();
+
+        if (title != null) {
+            title.setPaddingRelative(getResources().getDimensionPixelSize(R.dimen.sidebar_padding_start),
+                    title.getPaddingTop(), title.getPaddingEnd(), title.getPaddingBottom());
+        }
+    }
+
+    /**
+     * The sidebar list no longer scrolls up into the title bar, so keep the search and account
+     * buttons there while it is open.
+     */
+    @Override
+    public void showTitle(boolean show) {
+        if (isShowingHeaders() && getTitleViewAdapter() != null) {
+            getTitleViewAdapter().updateComponentsVisibility(TitleViewAdapter.FULL_VIEW_VISIBLE);
+            show = true;
+        }
+
+        super.showTitle(show);
+    }
+
+    private void addIconRail(View root) {
+        ViewGroup frame = root.findViewById(androidx.leanback.R.id.browse_frame);
+
+        if (frame == null) {
+            return;
+        }
+
+        mIconRail = new IconRailView(root.getContext());
+        mIconRail.setVisibility(View.GONE);
+
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                getResources().getDimensionPixelSize(R.dimen.icon_rail_width), ViewGroup.LayoutParams.MATCH_PARENT);
+        params.topMargin = getResources().getDimensionPixelSize(R.dimen.icon_rail_top);
+        frame.addView(mIconRail, params);
+
+        setBrowseTransitionListener(new BrowseTransitionListener() {
+            @Override
+            public void onHeadersTransitionStart(boolean withHeaders) {
+                updateIconRail(withHeaders);
+            }
+        });
+    }
+
+    private void refreshIconRail() {
+        if (mIconRail != null) {
+            mIconRail.removeCallbacks(mUpdateIconRail);
+            mIconRail.post(mUpdateIconRail);
+        }
+    }
+
+    private void updateIconRail(boolean withHeaders) {
+        if (mIconRail == null || getView() == null) {
+            return;
+        }
+
+        View content = getView().findViewById(androidx.leanback.R.id.scale_frame);
+
+        if (content != null) {
+            int shift = withHeaders ? 0 : getResources().getDimensionPixelSize(R.dimen.icon_rail_content_shift);
+            content.setPadding(shift, 0, 0, 0);
+        }
+
+        if (withHeaders) {
+            mIconRail.setVisibility(View.GONE);
+        } else {
+            mIconRail.setVisibility(View.VISIBLE);
+
+            ViewGroup frame = (ViewGroup) mIconRail.getParent();
+
+            if (getHeadersSupportFragment() != null && getHeadersSupportFragment().getVerticalGridView() != null) {
+                mIconRail.update(frame, getHeadersSupportFragment().getVerticalGridView(), mSectionRowAdapter, getSelectedPosition());
+            }
+        }
+    }
+
+    @Override
     public void addSection(int index, BrowseSection section) {
         if (section == null) {
             return;
@@ -288,6 +384,7 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
 
         mSections.put(section.getId(), section);
         createHeader(index, section);
+        refreshIconRail();
     }
 
     @Override
@@ -298,12 +395,14 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
 
         mSections.remove(section.getId());
         removeHeader(section);
+        refreshIconRail();
     }
 
     @Override
     public void removeAllSections() {
         mSections.clear();
         mSectionRowAdapter.clear();
+        refreshIconRail();
     }
 
     @Override
@@ -338,6 +437,7 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
             // Need select again if current header is removed previously (can't check for it right now)
             // Fallback to the last section if index above size
             setSelectedPosition(index < mSectionRowAdapter.size() ? index : mSectionRowAdapter.size() - 1, false);
+            refreshIconRail();
         }
     }
 
