@@ -118,6 +118,6 @@ jobs:
           node .github/scripts/make-update-json.js "$REPO" "$TAG_NAME" "$VERSION_NAME" "$VERSION_CODE" "Based on SmartTube $UPSTREAM_NAME" out/update.json
           git push origin HEAD:ui-revamp
           gh release create "$TAG_NAME" --target "$(git rev-parse HEAD)" --latest \
-            --title "SmartTube Revamped $TAG_NAME (based on SmartTube $UPSTREAM_NAME)" \
+            --title "SmartTube UI - $TAG_NAME" \
             --notes "Unofficial UI modification of [SmartTube](https://github.com/yuliskov/SmartTube) by yuliskov. Not affiliated with the original author. MIT license, attached. Built automatically and not tested on a TV before publishing." \
             out/*
