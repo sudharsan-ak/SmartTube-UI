@@ -2,6 +2,7 @@ package com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.SharedPreferences;
 import com.liskovsoft.appupdatechecker2.AppUpdateChecker;
 import com.liskovsoft.appupdatechecker2.AppUpdateCheckerListener;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
@@ -26,6 +27,11 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
     private final AppDialogPresenter mSettingsPresenter;
     private final String[] mUpdateManifestUrls;
     private boolean mIsForceCheck;
+    // UI Revamped: check at launch at most once a day. The time is stored only after an "up to date"
+    // answer, so a pending update is offered again on every launch.
+    private static final String REVAMP_PREFS = "revamp_update";
+    private static final String LAST_UP_TO_DATE_MS = "last_up_to_date_ms";
+    private static final long LAUNCH_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1_000L;
 
     public AppUpdatePresenter(Context context) {
         super(context);
@@ -54,7 +60,7 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
         if (forceCheck) {
             LoadingManager.showLoading(getContext(), true);
             mUpdateChecker.forceCheckForUpdates(mUpdateManifestUrls);
-        } else {
+        } else if (isLaunchCheckDue()) {
             mUpdateChecker.checkForUpdates(mUpdateManifestUrls);
         }
     }
@@ -71,8 +77,21 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
         }
     }
 
+    private boolean isLaunchCheckDue() {
+        long elapsed = System.currentTimeMillis() - getRevampPrefs().getLong(LAST_UP_TO_DATE_MS, 0);
+        return elapsed < 0 || elapsed >= LAUNCH_CHECK_INTERVAL_MS;
+    }
+
+    private SharedPreferences getRevampPrefs() {
+        return getContext().getSharedPreferences(REVAMP_PREFS, Context.MODE_PRIVATE);
+    }
+
     @Override
     public void onUpdateError(Exception error) {
+        if (getContext() != null && AppUpdateCheckerListener.LATEST_VERSION.equals(error.getMessage())) {
+            getRevampPrefs().edit().putLong(LAST_UP_TO_DATE_MS, System.currentTimeMillis()).apply();
+        }
+
         if (mIsForceCheck) {
             LoadingManager.showLoading(getContext(), false);
 
