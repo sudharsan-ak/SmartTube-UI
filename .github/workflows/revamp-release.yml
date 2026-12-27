@@ -37,6 +37,8 @@ jobs:
 
       - name: Look for a newer upstream stable release
         id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           current=$(grep -m1 'versionName "' smarttubetv/build.gradle | cut -d'"' -f2)
           tag=$(git ls-remote --tags --refs https://github.com/yuliskov/SmartTube.git | sed 's#.*refs/tags/##' | grep -E '^[0-9]+\.[0-9]+s$' | sort -V | tail -1)
@@ -47,6 +49,16 @@ jobs:
           if [ "$(printf '%s\n%s\n' "$current" "$new" | sort -V | tail -1)" = "$new" ]; then
             git fetch --no-tags https://github.com/yuliskov/SmartTube.git "refs/tags/$tag"
             git merge-base --is-ancestor FETCH_HEAD HEAD || merge=true
+          fi
+          # publish_current goes straight to "Latest", so it must not run while a test build awaits approval.
+          if [ "$PUBLISH_CURRENT" = true ] && [ "$PUBLISH_TEST" != true ] && [ $merge = false ]; then
+            latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+            for t in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 30 --json tagName,isPrerelease --jq '.[] | select(.isPrerelease and (.tagName | startswith("v1."))) | .tagName'); do
+              if [ "$(printf '%s\n%s\n' "$latest" "$t" | sort -V | tail -1)" = "$t" ]; then
+                echo "::error::Test build $t is waiting. Approve it with the Approve release workflow, or delete it, before using publish_current."
+                exit 1
+              fi
+            done
           fi
           go=false
           if [ $merge = true ] || [ "$PUBLISH_CURRENT" = true ] || [ "$PUBLISH_TEST" = true ]; then go=true; fi
