@@ -84,6 +84,8 @@
     <string name="player_only_pause">Only pause</string>
     <string name="player_toggle_speed">Toggle speed on/off</string>
     <string name="check_for_updates">Check for updates</string>
+    <string name="check_for_test_build">Check for test build</string>
+    <string name="test_build_not_found">No test build available</string>
     <string name="update_not_found">You\'re using the latest version</string>
     <string name="update_in_progress">Wait…</string>
     <string name="player_ui_hide_behavior">Auto-hide UI</string>

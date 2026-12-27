@@ -3,4 +3,8 @@
     <string-array name="update_urls">
         <item>https://github.com/sudharsan-ak/SmartTube-UI/releases/latest/download/update.json</item>
     </string-array>
+    <!-- UI Revamped: feed of the newest test build -->
+    <string-array name="test_update_urls">
+        <item>https://github.com/sudharsan-ak/SmartTube-UI/releases/download/test-feed/update.json</item>
+    </string-array>
 </resources>

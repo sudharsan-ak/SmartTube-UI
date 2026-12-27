@@ -1,0 +1,33 @@
+name: Approve release
+
+# Promotes a tested pre-release to "Latest", so "Check for updates" offers it.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release to approve, such as v1.4. Empty: the newest pre-release.'
+        type: string
+        required: false
+
+concurrency: revamp-release
+
+permissions:
+  contents: write
+
+jobs:
+  approve:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Promote the tested release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          tag="$TAG"
+          [ -n "$tag" ] || tag=$(gh release list --repo "$REPO" --limit 30 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease and (.tagName | startswith("v1.")))][0].tagName // empty')
+          [ -n "$tag" ] || { echo "No pre-release is waiting"; exit 1; }
+          latest=$(gh release view --repo "$REPO" --json tagName --jq .tagName)
+          [ "$(printf '%s\n%s\n' "$latest" "$tag" | sort -V | tail -1)" = "$tag" ] || { echo "$tag is older than the latest release $latest"; exit 1; }
+          gh release edit "$tag" --repo "$REPO" --prerelease=false --latest
+          echo "$tag is now the latest release"

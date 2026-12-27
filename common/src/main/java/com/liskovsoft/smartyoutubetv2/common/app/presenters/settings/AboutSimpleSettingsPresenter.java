@@ -37,6 +37,8 @@ public class AboutSimpleSettingsPresenter extends BasePresenter<Void> {
 
         appendUpdateCheckButton(settingsPresenter);
 
+        appendTestBuildButton(settingsPresenter);
+
         appendInstallBridge(settingsPresenter);
 
         settingsPresenter.showDialog(mainTitle);
@@ -54,6 +56,16 @@ public class AboutSimpleSettingsPresenter extends BasePresenter<Void> {
                 option -> AppUpdatePresenter.instance(getContext()).start(true));
 
         settingsPresenter.appendSingleButton(updateCheckOption);
+    }
+
+    private void appendTestBuildButton(AppDialogPresenter settingsPresenter) {
+        if (getContext().getResources().getStringArray(R.array.test_update_urls).length == 0) {
+            return;
+        }
+
+        settingsPresenter.appendSingleButton(UiOptionItem.from(
+                getContext().getString(R.string.check_for_test_build),
+                option -> AppUpdatePresenter.instance(getContext()).startTestCheck()));
     }
 
     private void appendInstallBridge(AppDialogPresenter settingsPresenter) {
