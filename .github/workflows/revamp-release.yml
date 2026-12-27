@@ -12,6 +12,10 @@ on:
         description: 'Release the current ui-revamp even without a new upstream stable'
         type: boolean
         default: false
+      publish_test:
+        description: 'Publish the current ui-revamp as a test build (pre-release)'
+        type: boolean
+        default: false
 
 concurrency: revamp-release
 
@@ -23,6 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       PUBLISH_CURRENT: ${{ inputs.publish_current || false }}
+      PUBLISH_TEST: ${{ inputs.publish_test || false }}
       SIGNER_SHA256: 90e8150eb480211b56a5292c50002e985da7afa9b5b1c4a77bf67ecf320f6a38
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -44,7 +49,7 @@ jobs:
             git merge-base --is-ancestor FETCH_HEAD HEAD || merge=true
           fi
           go=false
-          if [ $merge = true ] || [ "$PUBLISH_CURRENT" = true ]; then go=true; fi
+          if [ $merge = true ] || [ "$PUBLISH_CURRENT" = true ] || [ "$PUBLISH_TEST" = true ]; then go=true; fi
           echo "Ours: $current, upstream stable: $new, merge: $merge, release: $go"
           { echo "tag=$tag"; echo "merge=$merge"; echo "go=$go"; } >> "$GITHUB_OUTPUT"
 
@@ -123,10 +128,12 @@ jobs:
           cp LICENSE out/LICENSE.txt
           node .github/scripts/make-update-json.js "$REPO" "$TAG_NAME" "$VERSION_NAME" "$VERSION_CODE" "Based on SmartTube $UPSTREAM_NAME" out/update.json
           git push origin HEAD:ui-revamp
-          if [ "$MERGED" = true ]; then
+          if [ "$MERGED" = true ] || [ "$PUBLISH_TEST" = true ]; then
+            test_build=true
             kind=(--prerelease --latest=false)
-            status="New upstream code, not yet tested on a TV. Install it by hand, test, then edit this release, untick \"Set as a pre-release\" and tick \"Set as the latest release\"."
+            status="Test build, not yet tried on a TV. Install it with About > Check for test build, then run the Approve release workflow."
           else
+            test_build=false
             kind=(--latest)
             status="Built automatically."
           fi
@@ -134,3 +141,8 @@ jobs:
             --title "SmartTube UI - $TAG_NAME" \
             --notes "Unofficial UI modification of [SmartTube](https://github.com/yuliskov/SmartTube) by yuliskov. Not affiliated with the original author. MIT license, attached. $status" \
             out/*
+          # The app's "Check for test build" reads the feed from this fixed release.
+          if [ "$test_build" = true ]; then
+            gh release view test-feed >/dev/null 2>&1 || gh release create test-feed --target "$(git rev-parse HEAD)" --prerelease --latest=false --title "Test build feed" --notes "Used by the app to find test builds. Nothing to download here."
+            gh release upload test-feed out/update.json --clobber
+          fi

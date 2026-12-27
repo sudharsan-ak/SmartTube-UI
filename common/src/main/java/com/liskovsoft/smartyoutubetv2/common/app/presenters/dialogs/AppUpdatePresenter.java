@@ -3,9 +3,12 @@ package com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
 import com.liskovsoft.appupdatechecker2.AppUpdateChecker;
 import com.liskovsoft.appupdatechecker2.AppUpdateCheckerListener;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
+import com.liskovsoft.sharedutils.okhttp.OkHttpManager;
 import com.liskovsoft.smartyoutubetv2.common.R;
 import com.liskovsoft.smartyoutubetv2.common.app.models.errors.ErrorFragmentData;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionItem;
@@ -17,6 +20,8 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.utils.LoadingManager;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 
+import okhttp3.Response;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -27,6 +32,7 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
     private final AppDialogPresenter mSettingsPresenter;
     private final String[] mUpdateManifestUrls;
     private boolean mIsForceCheck;
+    private boolean mIsTestCheck;
     // UI Revamped: check at launch at most once a day. The time is stored only after an "up to date"
     // answer, so a pending update is offered again on every launch.
     private static final String REVAMP_PREFS = "revamp_update";
@@ -54,8 +60,51 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
         sInstance = null;
     }
 
+    /** UI Revamped: offers the newest untested build. Only run by hand. */
+    public void startTestCheck() {
+        Context context = getContext();
+        String url = context.getResources().getStringArray(R.array.test_update_urls)[0];
+
+        LoadingManager.showLoading(context, true);
+
+        // The feed only exists after a test build was published, so look for it before calling the updater.
+        new Thread(() -> {
+            int code = 0;
+            String error = null;
+
+            try (Response response = OkHttpManager.instance().doGetRequest(url)) {
+                code = response.code();
+            } catch (RuntimeException e) {
+                error = e.getCause() != null ? e.getCause().getMessage() : e.getMessage();
+            }
+
+            int resultCode = code;
+            String resultError = error;
+            new Handler(Looper.getMainLooper()).post(() -> onTestFeedResult(context, resultCode, resultError));
+        }).start();
+    }
+
+    private void onTestFeedResult(Context context, int code, String error) {
+        if (code == 200) {
+            mIsForceCheck = true;
+            mIsTestCheck = true;
+            mUpdateChecker.forceCheckForUpdates(context.getResources().getStringArray(R.array.test_update_urls));
+            return;
+        }
+
+        LoadingManager.showLoading(context, false);
+
+        if (code == 404) {
+            MessageHelpers.showMessage(context, R.string.test_build_not_found);
+        } else {
+            MessageHelpers.showMessage(context, String.format("%s: %s", context.getString(R.string.update_error),
+                    error != null ? error : "HTTP " + code));
+        }
+    }
+
     public void start(boolean forceCheck) {
         mIsForceCheck = forceCheck;
+        mIsTestCheck = false;
 
         if (forceCheck) {
             LoadingManager.showLoading(getContext(), true);
@@ -88,14 +137,16 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
 
     @Override
     public void onUpdateError(Exception error) {
-        if (getContext() != null && AppUpdateCheckerListener.LATEST_VERSION.equals(error.getMessage())) {
+        if (getContext() != null && !mIsTestCheck && AppUpdateCheckerListener.LATEST_VERSION.equals(error.getMessage())) {
             getRevampPrefs().edit().putLong(LAST_UP_TO_DATE_MS, System.currentTimeMillis()).apply();
         }
 
         if (mIsForceCheck) {
             LoadingManager.showLoading(getContext(), false);
 
-            if (AppUpdateCheckerListener.LATEST_VERSION.equals(error.getMessage())) {
+            if (mIsTestCheck) { // also covers a feed that doesn't exist yet
+                MessageHelpers.showMessage(getContext(), R.string.test_build_not_found);
+            } else if (AppUpdateCheckerListener.LATEST_VERSION.equals(error.getMessage())) {
                 MessageHelpers.showMessage(getContext(), R.string.update_not_found);
             } else {
                 MessageHelpers.showMessage(getContext(), String.format("%s: %s", getContext().getString(R.string.update_error),
