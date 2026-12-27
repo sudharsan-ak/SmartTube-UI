@@ -126,7 +126,12 @@ jobs:
           done
           (cd out && sha256sum *.apk > SHA256SUMS.txt)
           cp LICENSE out/LICENSE.txt
-          node .github/scripts/make-update-json.js "$REPO" "$TAG_NAME" "$VERSION_NAME" "$VERSION_CODE" "Based on SmartTube $UPSTREAM_NAME" out/update.json
+          # Changelog shown on the TV: commit subjects since the latest official release.
+          prev=$(gh release view --repo "$REPO" --json tagName --jq .tagName)
+          changes=$(git log --no-merges --format=%s "$prev"..HEAD | grep -vE '^(build|ci|chore|docs)(\([^)]*\))?:' | sed -E 's/^(ui|feat|fix)(\([^)]*\))?: *//; s/^./\U&/' | head -20)
+          changelog="Based on SmartTube $UPSTREAM_NAME"
+          [ -z "$changes" ] || changelog="$changes"$'\n'"$changelog"
+          node .github/scripts/make-update-json.js "$REPO" "$TAG_NAME" "$VERSION_NAME" "$VERSION_CODE" "$changelog" out/update.json
           git push origin HEAD:ui-revamp
           if [ "$MERGED" = true ] || [ "$PUBLISH_TEST" = true ]; then
             test_build=true

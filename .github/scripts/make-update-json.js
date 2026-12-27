@@ -6,5 +6,5 @@ const pkg = { downloadUrlList: [url('universal')] };
 for (const abi of ['arm64-v8a', 'armeabi-v7a', 'x86']) pkg[`downloadUrlList_${abi}`] = [url(abi)];
 fs.writeFileSync(out, JSON.stringify({
   package: pkg,
-  [versionName]: { versionCode: Number(versionCode), changelog: [changelog] },
+  [versionName]: { versionCode: Number(versionCode), changelog: changelog.split('\n').filter(Boolean) },
 }, null, 2) + '\n');
