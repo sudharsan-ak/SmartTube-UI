@@ -1,6 +1,10 @@
 package com.liskovsoft.smartyoutubetv2.tv.ui.playback.actions;
 
 import android.content.Context;
+import android.graphics.drawable.Drawable;
+
+import androidx.core.content.ContextCompat;
+
 import com.liskovsoft.smartyoutubetv2.tv.R;
 
 /**
@@ -15,5 +19,10 @@ public class ChatAction extends TwoStateAction {
         labels[INDEX_OFF] = context.getString(R.string.open_chat);
         labels[INDEX_ON] = context.getString(R.string.open_chat);
         setLabels(labels);
+
+        // UI Revamped: a white filled bubble marks chat on, instead of the highlight color.
+        setDrawables(new Drawable[] {getDrawable(INDEX_OFF),
+                ContextCompat.getDrawable(context, R.drawable.player_chat_on)});
+        setIndex(INDEX_OFF);
     }
 }

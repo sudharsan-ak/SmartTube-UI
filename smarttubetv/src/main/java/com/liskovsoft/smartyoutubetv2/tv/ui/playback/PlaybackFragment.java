@@ -1248,6 +1248,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
         }
 
         updatePlayerBackground();
+        fadeLiveChat(false);
 
         if (mPlayerGlue != null) {
             mPlayerGlue.setControlsVisibility(true);
@@ -1269,6 +1270,8 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
             return;
         }
 
+        fadeLiveChat(true);
+
         if (mPlayerGlue != null) {
             mPlayerGlue.setControlsVisibility(false);
         }
@@ -1278,6 +1281,15 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
         }
 
         mIsControlsShownPreviously = false;
+    }
+
+    /** UI Revamped: live chat would cover the player controls and info, so it steps aside while they show. */
+    private void fadeLiveChat(boolean show) {
+        View liveChat = getView() != null ? getView().findViewById(R.id.live_chat_wrapper) : null;
+
+        if (liveChat != null) {
+            liveChat.animate().alpha(show ? 1 : 0).setDuration(mIsUIAnimationsEnabled ? 200 : 0);
+        }
     }
 
     /**
