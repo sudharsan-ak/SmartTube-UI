@@ -1,6 +1,8 @@
 package com.liskovsoft.smartyoutubetv2.tv.ui.search.tags;
 
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.speech.SpeechRecognizer;
 import android.text.TextUtils;
 
@@ -39,6 +41,22 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
     private Map<Integer, VideoGroupObjectAdapter> mSearchGroupAdapters;
     private String mSearchQuery;
     private String mNewQuery;
+    // UI Revamped: load results after a typing pause
+    private static final long TYPING_PAUSE_MS = 1_000;
+    private static final int MIN_TYPED_LENGTH = 3;
+    private final Handler mTypingHandler = new Handler(Looper.getMainLooper());
+    private String mTypedQuery;
+    private boolean mIsLiveSearch;
+    private final Runnable mLiveSearch = () -> {
+        if (isAdded() && !isStopping() && mTypedQuery != null) {
+            // Keep the focus on the keyboard. The flag is cleared by the next keystroke or submit.
+            mIsLiveSearch = !mTypedQuery.equals(mSearchQuery);
+            if (mIsLiveSearch) {
+                mSearchQuery = mTypedQuery;
+                mSearchPresenter.onTypedSearch(mTypedQuery);
+            }
+        }
+    };
     private VideoCardPresenter mCardPresenter;
     private ShortsCardPresenter mShortsPresenter;
     private SearchData mSearchData;
@@ -95,6 +113,7 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
 
     @Override
     public void onDestroy() {
+        mTypingHandler.removeCallbacks(mLiveSearch);
         super.onDestroy();
         mSearchPresenter.onViewDestroyed();
     }
@@ -187,6 +206,7 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
     @Override
     public boolean onQueryTextChange(String newQuery) {
         loadSearchTags(newQuery);
+        onTypedQueryChanged(newQuery);
 
         // Commit on voice input.
         // Note, that voice detection is far from ideal and may results duplicate search loading.
@@ -199,18 +219,43 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
 
     @Override
     public boolean onQueryTextSubmit(String query) {
+        mTypingHandler.removeCallbacks(mLiveSearch);
+        // Typed results aren't in history yet: search again so this one counts
+        if (mIsLiveSearch) {
+            mIsLiveSearch = false;
+            mSearchQuery = null;
+        }
         loadSearchResult(query);
         return true;
     }
 
     @Override
     protected void focusOnResults() {
-        if (mSearchData.isFocusOnResultsEnabled() && !TextUtils.isEmpty(mNewQuery)) {
+        if (!mIsLiveSearch && mSearchData.isFocusOnResultsEnabled() && !TextUtils.isEmpty(mNewQuery)) {
             super.focusOnResults();
             if (getRowsSupportFragment() != null) {
                 // Move selection to the videos (second row)
                 getRowsSupportFragment().setSelectedPosition(findResultsIndex());
             }
+        }
+    }
+
+    private void onTypedQueryChanged(String newQuery) {
+        if (TextUtils.equals(newQuery, mTypedQuery)) {
+            return;
+        }
+
+        mTypedQuery = newQuery;
+        mIsLiveSearch = false;
+        mTypingHandler.removeCallbacks(mLiveSearch);
+        // The rows were just removed, so results of the previous text must not come back
+        mSearchPresenter.disposeActions();
+        clearSearch();
+
+        if (TextUtils.isEmpty(newQuery)) {
+            mSearchPresenter.loadRecommendations();
+        } else if (newQuery.trim().length() >= MIN_TYPED_LENGTH) {
+            mTypingHandler.postDelayed(mLiveSearch, TYPING_PAUSE_MS);
         }
     }
 
@@ -301,7 +346,8 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
             selectAllText();
             loadSearchTags("");
             // Show suggested videos on empty search
-            loadSearchResult("");
+            mTypedQuery = "";
+            mSearchPresenter.loadRecommendations();
 
             if (enableRecognition && isRecognitionAvailable()) {
                 startRecognition();

@@ -13,6 +13,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.data.VideoGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.models.search.MediaServiceSearchTagProvider;
+import com.liskovsoft.smartyoutubetv2.common.app.models.search.SearchRecommendations;
 import com.liskovsoft.smartyoutubetv2.common.app.models.search.vineyard.Tag;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.VideoActionPresenter;
@@ -23,6 +24,7 @@ import com.liskovsoft.smartyoutubetv2.common.misc.BrowseProcessorManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AccountsData;
 import com.liskovsoft.smartyoutubetv2.common.utils.AppDialogUtil;
+import io.reactivex.Observable;
 import io.reactivex.disposables.Disposable;
 
 import java.util.ArrayList;
@@ -168,7 +170,16 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
         loadSearchResult(searchText);
     }
 
+    /** UI Revamped: results shown while typing. Unlike a submitted search, the text is not kept in history. */
+    public void onTypedSearch(String searchText) {
+        loadSearchResult(searchText, false);
+    }
+
     private void loadSearchResult(String searchText) {
+        loadSearchResult(searchText, true);
+    }
+
+    private void loadSearchResult(String searchText, boolean saveToHistory) {
         Log.d(TAG, "Start search for '%s'", searchText);
 
         disposeActions();
@@ -178,8 +189,14 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
 
         getView().clearSearch();
 
-        mLoadAction = contentService.getSearchObserve(searchText,
-                mUploadDateOptions | mDurationOptions | mTypeOptions | mFeatureOptions | mSortingOptions)
+        Observable<List<MediaGroup>> search = contentService.getSearchObserve(searchText,
+                mUploadDateOptions | mDurationOptions | mTypeOptions | mFeatureOptions | mSortingOptions);
+
+        if (!saveToHistory) {
+            search = withoutHistory(contentService, searchText, search);
+        }
+
+        mLoadAction = search
                 .subscribe(
                         mediaGroups -> {
                             Log.d(TAG, "Receiving results for '%s'", searchText);
@@ -204,12 +221,53 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
                 );
     }
 
+    /** UI Revamped: a "Recommended" row for the empty search box. */
+    public void loadRecommendations() {
+        if (getView() == null) {
+            return;
+        }
+
+        RxHelper.disposeActions(mLoadAction, mScrollAction);
+        getView().clearSearch();
+
+        mLoadAction = SearchRecommendations.load(getContentService(), getSignInService().isSigned(),
+                        !getSearchData().isSearchHistoryDisabled())
+                .subscribe(
+                        videos -> {
+                            if (getView() == null) {
+                                return;
+                            }
+
+                            VideoGroup group = VideoGroup.from((MediaGroup) null);
+                            group.setTitle(getContext().getString(R.string.search_recommended));
+
+                            for (Video video : videos) {
+                                group.add(video);
+                            }
+
+                            getView().updateSearch(group);
+                            mBrowseProcessor.process(group);
+                        },
+                        error -> Log.e(TAG, "loadRecommendations error: %s", error.getMessage())
+                );
+    }
+
+    /** The media service saves every search, so remove the term again unless it was already there. */
+    private Observable<List<MediaGroup>> withoutHistory(ContentService contentService, String term, Observable<List<MediaGroup>> search) {
+        return contentService.getSearchTagsObserve("")
+                .take(1)
+                .onErrorReturnItem(new ArrayList<>())
+                .defaultIfEmpty(new ArrayList<>())
+                .flatMap(history -> history.contains(term) ?
+                        search : search.doFinally(() -> contentService.removeSearchTag(term)));
+    }
+
     private void continueGroup(VideoGroup group) {
         if (RxHelper.isAnyActionRunning(mScrollAction)) {
             return;
         }
 
-        if (getView() == null) {
+        if (getView() == null || group.getMediaGroup() == null) { // the Recommended row has no next page
             return;
         }
 
