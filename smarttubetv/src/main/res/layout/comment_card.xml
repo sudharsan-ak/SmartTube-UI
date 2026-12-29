@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- UI Revamped: one comment -->
+<com.stfalcon.chatkit.commons.widgets.FocusFixRelativeLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/comment_card_margin"
+    android:layout_marginEnd="@dimen/comment_card_margin"
+    android:layout_marginBottom="8dp"
+    android:background="@drawable/comment_card_bg"
+    android:focusable="true"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp">
+
+    <!-- The chat library restyles the view with this id on focus; the card draws itself instead -->
+    <View
+        android:id="@+id/bubble"
+        android:layout_width="0dp"
+        android:layout_height="0dp" />
+
+    <ImageView
+        android:id="@+id/messageUserAvatar"
+        android:layout_width="30dp"
+        android:layout_height="30dp"
+        android:layout_marginEnd="8dp" />
+
+    <TextView
+            android:id="@+id/comment_header"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:duplicateParentState="true"
+            android:fontFamily="sans-serif"
+            android:textColor="@color/comment_sub_text"
+            android:textSize="12sp"
+            android:layout_toEndOf="@id/messageUserAvatar"
+            android:layout_alignTop="@id/messageUserAvatar"
+            android:layout_alignBottom="@id/messageUserAvatar"
+            android:gravity="center_vertical"
+            android:singleLine="true"
+            android:ellipsize="end" />
+
+    <TextView
+            android:id="@+id/comment_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:duplicateParentState="true"
+            android:fontFamily="sans-serif"
+            android:textColor="@color/comment_text"
+            android:textSize="14sp"
+            android:layout_below="@id/messageUserAvatar"
+            android:layout_marginTop="7dp"
+            android:maxLines="50" />
+
+    <LinearLayout
+        android:id="@+id/comment_footer"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_below="@id/comment_text"
+        android:layout_marginTop="7dp"
+        android:duplicateParentState="true"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/comment_likes"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="18dp"
+            android:duplicateParentState="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <androidx.appcompat.widget.AppCompatImageView
+                android:id="@+id/comment_like_icon"
+                android:layout_width="13dp"
+                android:layout_height="13dp"
+                android:layout_marginEnd="5dp"
+                android:duplicateParentState="true"
+                android:src="@drawable/lb_ic_thumb_up"
+                app:tint="@color/comment_sub_text" />
+
+            <TextView
+            android:id="@+id/comment_like_count"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:duplicateParentState="true"
+            android:fontFamily="sans-serif"
+            android:textColor="@color/comment_sub_text"
+            android:textSize="11sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/comment_replies"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:duplicateParentState="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <androidx.appcompat.widget.AppCompatImageView
+                android:layout_width="13dp"
+                android:layout_height="13dp"
+                android:layout_marginEnd="5dp"
+                android:duplicateParentState="true"
+                android:src="@drawable/action_chat"
+                app:tint="@color/comment_sub_text" />
+
+            <TextView
+            android:id="@+id/comment_reply_count"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:duplicateParentState="true"
+            android:fontFamily="sans-serif"
+            android:textColor="@color/comment_sub_text"
+            android:textSize="11sp" />
+        </LinearLayout>
+    </LinearLayout>
+</com.stfalcon.chatkit.commons.widgets.FocusFixRelativeLayout>
