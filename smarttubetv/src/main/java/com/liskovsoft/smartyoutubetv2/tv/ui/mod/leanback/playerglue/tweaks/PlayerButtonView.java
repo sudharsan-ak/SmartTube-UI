@@ -73,10 +73,15 @@ public class PlayerButtonView extends FrameLayout {
         }
 
         boolean focused = findViewById(R.id.button).isFocused();
+        // Subscribe marks "on" with a disc behind its bell
+        boolean subscribed = mAction.getId() == R.id.action_subscribe && mAction instanceof TwoStateAction
+                && ((TwoStateAction) mAction).getIndex() == TwoStateAction.INDEX_ON;
         ImageView icon = findViewById(R.id.icon);
         TextView text = findViewById(R.id.player_pill_text);
 
-        if (focused) {
+        if (focused && subscribed) {
+            setBackgroundResource(R.drawable.player_button_focused_on);
+        } else if (focused || subscribed) {
             setBackgroundResource(R.drawable.player_button_focused);
         } else if (mOwnGlass) {
             setBackgroundResource(R.drawable.player_glass_circle);
@@ -88,7 +93,7 @@ public class PlayerButtonView extends FrameLayout {
         text.setTextColor(focused ? 0xFF111111 : 0xFFFFFFFF);
 
         // Don't tint the channel avatar
-        if (focused && mAction.getId() != R.id.action_channel) {
+        if (focused != subscribed && mAction.getId() != R.id.action_channel) {
             icon.setColorFilter(FOCUSED_TINT, PorterDuff.Mode.MULTIPLY);
         } else {
             icon.clearColorFilter();
@@ -98,11 +103,6 @@ public class PlayerButtonView extends FrameLayout {
     private String getPillText(Action action) {
         if (action.getId() == R.id.action_info) {
             return getContext().getString(R.string.player_description);
-        }
-
-        if (action.getId() == R.id.action_subscribe && action instanceof TwoStateAction) {
-            boolean subscribed = ((TwoStateAction) action).getIndex() == TwoStateAction.INDEX_ON;
-            return getContext().getString(subscribed ? R.string.player_subscribed : R.string.player_subscribe);
         }
 
         return null;

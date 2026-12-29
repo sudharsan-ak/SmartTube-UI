@@ -382,6 +382,7 @@ public class PlayerUIController extends BasePlayerController {
         setSubtitleButtonState();
         getPlayer().setButtonState(R.id.action_rotate, getPlayerData().getRotationAngle() == 0 ? PlayerUI.BUTTON_OFF : PlayerUI.BUTTON_ON);
         getPlayer().setButtonState(R.id.action_subscribe, metadata.isSubscribed() ? PlayerUI.BUTTON_ON : PlayerUI.BUTTON_OFF);
+        getPlayer().setNotificationLevel(getNotificationLevel(metadata.getNotificationStates()));
         getPlayer().setButtonState(R.id.action_afr, getPlayerData().isAfrEnabled() ? PlayerUI.BUTTON_ON : PlayerUI.BUTTON_OFF);
     }
 
@@ -1026,6 +1027,7 @@ public class PlayerUIController extends BasePlayerController {
 
         if (buttonState == PlayerUI.BUTTON_OFF) {
             callMediaItemObservable(mMediaItemService::subscribeObserve);
+            getPlayer().setNotificationLevel(PlayerUI.NOTIFICATION_PERSONALIZED); // the default for a new subscription
         } else {
             callMediaItemObservable(mMediaItemService::unsubscribeObserve);
         }
@@ -1124,6 +1126,21 @@ public class PlayerUIController extends BasePlayerController {
         subtitleFormats.addAll(subtitleFormats.size() < begin ? 0 : begin, topSubtitles);
     }
 
+    /**
+     * UI Revamped: position of the selected notification choice, for the subscribe button's icon.
+     */
+    private int getNotificationLevel(List<NotificationState> states) {
+        if (states != null) {
+            for (int i = 0; i < states.size(); i++) {
+                if (states.get(i).isSelected()) {
+                    return i;
+                }
+            }
+        }
+
+        return PlayerUI.NOTIFICATION_PERSONALIZED;
+    }
+
     private void showNotificationsDialog() {
         if (getPlayer() == null || getVideo() == null || getVideo().notificationStates == null) {
             return;
@@ -1134,11 +1151,13 @@ public class PlayerUIController extends BasePlayerController {
         List<OptionItem> items = new ArrayList<>();
 
         for (NotificationState item : getVideo().notificationStates) {
+            int level = items.size();
             items.add(UiOptionItem.from(item.getTitle(), optionItem -> {
                 if (optionItem.isSelected()) {
                     MediaServiceManager.instance().setNotificationState(item, error -> MessageHelpers.showMessage(getContext(), error.getLocalizedMessage()));
                     getVideo().isSubscribed = true;
                     getPlayer().setButtonState(R.id.action_subscribe, PlayerUI.BUTTON_ON);
+                    getPlayer().setNotificationLevel(level);
                 }
             }, item.isSelected()));
         }
