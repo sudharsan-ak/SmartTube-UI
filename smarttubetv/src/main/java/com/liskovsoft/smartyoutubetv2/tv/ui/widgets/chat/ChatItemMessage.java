@@ -25,6 +25,8 @@ public class ChatItemMessage implements IMessage {
     private ChatItemAuthor mAuthor;
     private Date mCreatedAt;
     private CommentItem mCommentItem;
+    private boolean mHasMore;
+    private boolean mIsReply;
 
     public static ChatItemMessage from(ChatItem chatItem) {
         ChatItemMessage message = new ChatItemMessage();
@@ -66,7 +68,7 @@ public class ChatItemMessage implements IMessage {
                 String prefix = i > 0 ? "..." : "";
                 String postfix = i < (comments.size() - 1) ? "..." : "";
                 String comment = prefix + comments.get(i) + postfix;
-                result.add(from(context, new CommentItem() {
+                ChatItemMessage part = from(context, new CommentItem() {
                     public String getId() {
                         return String.valueOf(comment.hashCode());
                     }
@@ -107,7 +109,9 @@ public class ChatItemMessage implements IMessage {
                     public boolean isEmpty() {
                         return commentItem.isEmpty();
                     }
-                }));
+                });
+                part.mHasMore = i < (comments.size() - 1);
+                result.add(part);
             }
             return result;
         }
@@ -183,5 +187,28 @@ public class ChatItemMessage implements IMessage {
 
     public CommentItem getCommentItem() {
         return mCommentItem;
+    }
+
+    /**
+     * UI Revamped: a long comment continues in the next card.
+     */
+    public boolean hasMore() {
+        return mHasMore;
+    }
+
+    public boolean isReply() {
+        return mIsReply;
+    }
+
+    public void setReply(boolean isReply) {
+        mIsReply = isReply;
+    }
+
+    /**
+     * UI Revamped: keeps the card layout when a message is replaced by an updated one.
+     */
+    public void copyCardState(ChatItemMessage old) {
+        mHasMore = old.mHasMore;
+        mIsReply = old.mIsReply;
     }
 }

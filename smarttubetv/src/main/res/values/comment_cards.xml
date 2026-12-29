@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- UI Revamped: comment cards -->
+<resources>
+    <dimen name="comment_card_margin">8dp</dimen>
+    <dimen name="comment_reply_indent">18dp</dimen>
+    <dimen name="comment_panel_margin">12dp</dimen>
+    <dimen name="comment_header_margin_top">12dp</dimen>
+    <dimen name="comment_header_height">36dp</dimen>
+</resources>

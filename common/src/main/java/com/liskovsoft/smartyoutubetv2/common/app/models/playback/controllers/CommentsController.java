@@ -1,7 +1,9 @@
 package com.liskovsoft.smartyoutubetv2.common.app.models.playback.controllers;
 
 import android.content.Context;
-import android.text.TextUtils;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.util.Pair;
 
 import com.liskovsoft.mediaserviceinterfaces.data.CommentGroup;
@@ -12,10 +14,10 @@ import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.smartyoutubetv2.common.R;
-import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.BasePlayerController;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.CommentsReceiver;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.CommentsReceiver.Backup;
+import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.ParentCommentGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.AbstractCommentsReceiver;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
@@ -27,7 +29,6 @@ public class CommentsController extends BasePlayerController {
     private String mLiveChatKey;
     private String mCommentsKey;
     private String mCommentCount;
-    private String mTitle;
     private Pair<String, Backup> mBackup;
 
     public CommentsController() {
@@ -44,7 +45,6 @@ public class CommentsController extends BasePlayerController {
         mLiveChatKey = metadata != null && metadata.getLiveChatKey() != null ? metadata.getLiveChatKey() : null;
         mCommentsKey = metadata != null && metadata.getCommentsKey() != null ? metadata.getCommentsKey() : null;
         mCommentCount = metadata != null ? metadata.getCommentCount() : null;
-        mTitle = metadata != null ? metadata.getTitle() : null;
         if (mBackup != null && !Helpers.equals(mBackup.first, mCommentsKey)) {
             mBackup = null;
         }
@@ -64,8 +64,6 @@ public class CommentsController extends BasePlayerController {
         if (getPlayer() != null) {
             getPlayer().showControls(false);
         }
-
-        String title = getPlayer() != null && getPlayer().getVideo() != null ? getPlayer().getVideo().getTitleFull() : mTitle;
 
         CommentsReceiver commentsReceiver = new AbstractCommentsReceiver(getContext()) {
             @Override
@@ -101,6 +99,7 @@ public class CommentsController extends BasePlayerController {
 
                     @Override
                     public void onStart() {
+                        addCommentGroup(new ParentCommentGroup(commentItem));
                         loadComments(this, commentItem.getNestedCommentsKey());
                     }
 
@@ -110,7 +109,8 @@ public class CommentsController extends BasePlayerController {
                     }
                 };
 
-                showDialog(nestedReceiver, title);
+                String replies = commentItem.getReplyCount() != null ? commentItem.getReplyCount() : getContext().getString(R.string.replies_header);
+                showDialog(nestedReceiver, "\u2039  " + replies);
             }
 
             @Override
@@ -127,7 +127,19 @@ public class CommentsController extends BasePlayerController {
             }
         };
 
-        showDialog(commentsReceiver, title);
+        showDialog(commentsReceiver, getCommentsTitle());
+    }
+
+    private CharSequence getCommentsTitle() {
+        String header = getContext().getString(R.string.comments_header);
+
+        if (mCommentCount == null) {
+            return header;
+        }
+
+        SpannableString title = new SpannableString(header + "  " + mCommentCount);
+        title.setSpan(new ForegroundColorSpan(0xFFC4C4C4), header.length(), title.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return title;
     }
 
     @Override
@@ -173,11 +185,6 @@ public class CommentsController extends BasePlayerController {
 
     private void showDialog(CommentsReceiver receiver, CharSequence title) {
         AppDialogPresenter appDialogPresenter = getAppDialogPresenter();
-
-        if (mCommentCount != null) {
-            title = TextUtils.concat(mCommentCount.replace(" ", Helpers.NON_BREAKING_SPACE),
-                    Helpers.NON_BREAKING_SPACE, Helpers.SPEECH_BALLOON, " ", Video.TERTIARY_TEXT_DELIM, " ", title);
-        }
 
         appDialogPresenter.appendCommentsCategory(title, UiOptionItem.from(title, receiver));
         //appDialogPresenter.enableTransparent(true);
