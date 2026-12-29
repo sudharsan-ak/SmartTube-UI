@@ -28,6 +28,11 @@ public interface PlayerUI {
     boolean isControlsShown();
     int getButtonState(int buttonId);
     void setButtonState(int buttonId, int buttonState);
+    // Same order as the notification choices
+    int NOTIFICATION_ALL = 0;
+    int NOTIFICATION_PERSONALIZED = 1;
+    int NOTIFICATION_NONE = 2;
+    void setNotificationLevel(int level);
     void setChannelIcon(String iconUrl);
     void setSeekPreviewTitle(String title);
     void setNextTitle(Video nextVideo);

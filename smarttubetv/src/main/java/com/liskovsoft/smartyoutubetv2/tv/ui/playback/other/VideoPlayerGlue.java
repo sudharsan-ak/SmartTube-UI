@@ -319,6 +319,15 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         setActionIndex(mActions.get(buttonId), buttonState);
     }
 
+    public void setNotificationLevel(int level) {
+        SubscribeAction subscribeAction = (SubscribeAction) mActions.get(R.id.action_subscribe);
+
+        if (subscribeAction != null) {
+            subscribeAction.setNotificationLevel(level);
+            invalidateUi(subscribeAction);
+        }
+    }
+
     public void setChannelIcon(String iconUrl) {
         ChannelAction channelAction = (ChannelAction) mActions.get(R.id.action_channel);
 
