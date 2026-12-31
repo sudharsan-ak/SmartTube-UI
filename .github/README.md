@@ -18,13 +18,19 @@ This project is not made or endorsed by yuliskov.
 | Live chat | Hides while the player controls are open |
 | Settings and menus | Compact glass tiles and side menus |
 
+## Supported devices
+
+Works on Android TV and Google TV sets and boxes, including Chromecast with Google TV and NVIDIA Shield, and on Fire TV devices released before October 2025.
+
+Does not work on Samsung (Tizen), LG (webOS), Roku or Apple TV. For those TVs, plug in a Google TV stick.
+
 ## Install
 
 1. Open the [latest release](https://github.com/sudharsan-ak/SmartTube-UI/releases/latest) and download an APK:
 
    | File ends with | Use it for |
    |---|---|
-   | `universal.apk` | Any device. Pick this if you are not sure |
+   | `universal.apk` | Any supported device. Pick this if you are not sure |
    | `arm64-v8a.apk` | 64-bit ARM devices |
    | `armeabi-v7a.apk` | 32-bit ARM devices, which includes many TVs |
    | `x86.apk` | x86 devices and emulators |
@@ -32,8 +38,6 @@ This project is not made or endorsed by yuliskov.
 2. Copy it to your TV (USB stick, a file transfer app or ADB) and open it. Allow installing from that source if the TV asks.
 
 SmartTube UI installs next to the official SmartTube app and does not replace it. It is a separate app, so you sign in again.
-
-It has been tested on a Sony Bravia TV. Other devices are untested.
 
 ## Updates
 
